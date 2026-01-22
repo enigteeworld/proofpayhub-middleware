@@ -1,40 +1,27 @@
 [
   {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "bundleHash",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "sender",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "ts",
-        "type": "uint256"
-      }
-    ],
-    "name": "EvidenceAnchored",
-    "type": "event"
+    "type": "function",
+    "name": "anchor",
+    "stateMutability": "nonpayable",
+    "inputs": [{ "name": "hash", "type": "bytes32" }],
+    "outputs": []
   },
   {
+    "type": "function",
+    "name": "anchored",
+    "stateMutability": "view",
+    "inputs": [{ "name": "hash", "type": "bytes32" }],
+    "outputs": [{ "name": "", "type": "bool" }]
+  },
+  {
+    "type": "event",
+    "name": "EvidenceAnchored",
     "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "bundleHash",
-        "type": "bytes32"
-      }
+      { "indexed": false, "name": "bundleHash", "type": "bytes32" },
+      { "indexed": true, "name": "sender", "type": "address" },
+      { "indexed": false, "name": "ts", "type": "uint256" }
     ],
-    "name": "anchorEvidence",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    "anonymous": false
   }
 ]
+

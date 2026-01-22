@@ -80,6 +80,38 @@ ARTIFACTS_DIR = os.getenv("ARTIFACTS_DIR", "artifacts")
 os.makedirs(ARTIFACTS_DIR, exist_ok=True)
 
 app = FastAPI(title="ISO 20022 Payments Middleware", version="0.1.0")
+# app/main.py
+import os
+from fastapi.middleware.cors import CORSMiddleware
+
+def _cors_origins():
+    # Allow comma-separated origins from env, plus local dev + your Vercel domain
+    extra = os.getenv("CORS_ORIGINS", "")
+    origins = [o.strip() for o in extra.split(",") if o.strip()]
+
+    # Safe defaults
+    defaults = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://proofpayhub-ae2.vercel.app",  # <-- replace with your real Vercel domain
+    ]
+    for d in defaults:
+        if d not in origins:
+            origins.append(d)
+
+    return origins
+
+# AFTER you define: app = FastAPI(...)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
+)
+
+
 
 # Basic sanity guard: if configured for Flare mainnet, ensure contract address matches deployed mainnet EvidenceAnchor
 MAINNET_RPC_SUBSTR = "flare-api.flare.network"
@@ -167,6 +199,7 @@ def record_tip(
     project_id = _get_project_from_key(request, session)
     if not project_id:
         raise HTTPException(status_code=401, detail="api_key_required")
+
     # Idempotency: dedupe by (chain, tip_tx_hash)
     existing = (
         session.query(models.Receipt)
@@ -198,6 +231,35 @@ def record_tip(
     )
     session.add(receipt)
     session.commit()
+
+# ✅ NEW: write tip.json immediately (so the frontend can always show wallet + tx hash + amount)
+    # This does NOT block the request if it fails.
+    try:
+        import json
+        from pathlib import Path
+
+        rid_str = str(rid)
+        out_dir = Path(ARTIFACTS_DIR) / rid_str
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        tip_payload = {
+            "reference": payload.reference,
+            "receipt_id": rid_str,
+            "tip_tx_hash": payload.tip_tx_hash,
+            "chain": payload.chain,
+            "amount": str(payload.amount),
+            "currency": payload.currency,
+            "sender_wallet": payload.sender_wallet,
+            "receiver_wallet": payload.receiver_wallet,
+            "created_at": created_at.isoformat() + "Z",
+        }
+
+        with open(out_dir / "tip.json", "w", encoding="utf-8") as f:
+            json.dump(tip_payload, f, indent=2)
+
+        logger.info(f"Wrote tip.json artifact: {out_dir / 'tip.json'}")
+    except Exception as e:
+        logger.exception(f"Failed to write tip.json artifact for receipt {rid}: {e}")
 
     # Background processing: XML -> bundle -> sign -> anchor -> update DB
     background_tasks.add_task(_process_receipt, str(rid), payload.callback_url)

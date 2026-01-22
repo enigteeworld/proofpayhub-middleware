@@ -36,7 +36,7 @@ async function main() {
   const hashBytes = ethers.getBytes(bundleHash);
   if (hashBytes.length !== 32) throw new Error("bundleHash must be 32 bytes");
 
-  const tx = await contract.anchorEvidence(hashBytes);
+const tx = await contract.anchor(hashBytes);
   const receipt = await tx.wait(1);
 
   const out = {

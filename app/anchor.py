@@ -30,23 +30,22 @@ LOOKBACK_BLOCKS = int(os.getenv("ANCHOR_LOOKBACK_BLOCKS", "50000"))
 # Minimal ABI fallback if file not provided.
 # Matches: function anchorEvidence(bytes32 bundleHash)
 #          event EvidenceAnchored(bytes32 bundleHash, address sender, uint256 ts)
+# app/anchor.py
+
 FALLBACK_ABI = [
     {
-        "anonymous": False,
-        "inputs": [
-            {"indexed": False, "internalType": "bytes32", "name": "bundleHash", "type": "bytes32"},
-            {"indexed": True, "internalType": "address", "name": "sender", "type": "address"},
-            {"indexed": False, "internalType": "uint256", "name": "ts", "type": "uint256"},
-        ],
-        "name": "EvidenceAnchored",
-        "type": "event",
+        "type": "function",
+        "name": "anchor",
+        "stateMutability": "nonpayable",
+        "inputs": [{"name": "hash", "type": "bytes32"}],
+        "outputs": [],
     },
     {
-        "inputs": [{"internalType": "bytes32", "name": "bundleHash", "type": "bytes32"}],
-        "name": "anchorEvidence",
-        "outputs": [],
-        "stateMutability": "nonpayable",
         "type": "function",
+        "name": "anchored",
+        "stateMutability": "view",
+        "inputs": [{"name": "hash", "type": "bytes32"}],
+        "outputs": [{"name": "", "type": "bool"}],
     },
 ]
 
@@ -125,8 +124,9 @@ def _estimate_fees_eip1559(w3: Web3) -> Optional[Tuple[int, int]]:
 def _build_tx_anchor(
     w3: Web3, contract: Contract, from_addr: str, bundle_hash32: bytes
 ) -> Dict[str, Any]:
-    func = contract.functions.anchorEvidence(bundle_hash32)
-    # Start with a basic tx skeleton
+func = contract.functions.anchor(bundle_hash32)
+
+   # Start with a basic tx skeleton
     tx: Dict[str, Any] = {
         "from": from_addr,
         "nonce": w3.eth.get_transaction_count(from_addr, "pending"),

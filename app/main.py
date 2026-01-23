@@ -303,33 +303,28 @@ def _process_receipt(receipt_id: str, callback_url: Optional[str] = None):
         zip_path, bundle_hash = bundle.create_bundle(receipt_dict, xml_bytes)
         logger.info(f"Bundle created: id={receipt_id}, hash={bundle_hash}")
 
-        # 3) Anchor on Flare (Coston2) if available
-        rec.bundle_hash = bundle_hash
-        anchored = False
-        # Try Python web3 first, then Node fallback
-        try:
-            from . import anchor  # type: ignore
-            logger.info(f"Anchoring bundle on-chain: hash={bundle_hash}")
-            txid, block_number = anchor.anchor_bundle(bundle_hash)
-            rec.flare_txid = txid
-            rec.status = "anchored"
-            rec.anchored_at = datetime.utcnow()
-            anchored = True
-            logger.info(f"Bundle anchored successfully: id={receipt_id}, tx={txid}, block={block_number}")
-        except Exception as e:
-            logger.warning(f"Python anchor failed, trying Node fallback: {e}")
-            try:
-                from . import anchor_node  # type: ignore
-                txid, block_number = anchor_node.anchor_bundle(bundle_hash)
-                rec.flare_txid = txid
-                rec.status = "anchored"
-                rec.anchored_at = datetime.utcnow()
-                anchored = True
-                logger.info(f"Bundle anchored via Node: id={receipt_id}, tx={txid}, block={block_number}")
-            except Exception as e2:
-                # Anchoring unavailable/failed; keep artifacts and mark failed
-                logger.error(f"Anchoring failed for receipt {receipt_id}: {e2}")
-                rec.status = "failed"
+# 3) Anchor on Flare (Coston2) if available
+rec.bundle_hash = bundle_hash
+anchored = False
+
+try:
+    from . import anchor  # type: ignore
+
+    logger.info(f"Anchoring bundle on-chain: hash={bundle_hash}")
+
+    txid, block_number = anchor.anchor_bundle(bundle_hash)
+
+    rec.flare_txid = txid
+    rec.status = "anchored"
+    rec.anchored_at = datetime.utcnow()
+    anchored = True
+
+    logger.info(f"Bundle anchored successfully: id={receipt_id}, tx={txid}, block={block_number}")
+
+except Exception as e:
+    # Anchoring failed; keep artifacts but mark failed
+    logger.error(f"Anchoring failed for receipt {receipt_id}: {e}")
+    rec.status = "failed"
 
         # 4) Persist artifact paths
         rec.xml_path = f"{ARTIFACTS_DIR}/{rec.id}/pain001.xml"
